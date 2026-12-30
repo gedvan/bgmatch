@@ -1,6 +1,6 @@
 # Manutenção
 
-O que as rotinas de manutenção precisam saber sobre o BGMatch. Rascunho de 29/12/2026: o que ainda não foi decidido está como "A definir".
+O que as rotinas de manutenção precisam saber sobre o BGMatch. O que ainda não foi decidido está como "A definir".
 
 ## Repositórios
 
@@ -11,7 +11,7 @@ O que as rotinas de manutenção precisam saber sobre o BGMatch. Rascunho de 29/
 
 Um push em `master` do `bgmatch` dispara a publicação da imagem Docker (`.github/workflows/docker-image.yml`). O deploy no servidor não é feito pelo workflow.
 
-Responsável por aprovar PRs e propostas: A definir.
+Responsável por aprovar PRs e propostas: Rodrigo (`rodrigor`).
 
 ## Comandos
 
