@@ -15,16 +15,44 @@ class AuthController extends Controller
     $usuario = $request->get('usuario');
     $senha   = $request->get('senha');
 
-    $result = DB::table('usuarios')->where([
-      'usuario' => $usuario,
-      'senha'   => md5($senha),
-    ])->get();
-    if ($result->count()) {
-      $token = $this->generateJwt($result->first());
-      return new JsonResponse(['token' => $token]);
+    $user = DB::table('usuarios')->where('usuario', $usuario)->first();
+    if ($this->senhaConfere($senha, $user->senha ?? null)) {
+      $this->atualizaFormatoSenha($user, $senha);
+      return new JsonResponse(['token' => $this->generateJwt($user)]);
     }
 
     return new JsonResponse(['token' => '', 'error' => 'Usuário ou senha incorretos'], 401);
+  }
+
+  /**
+   * Confere a senha com o valor gravado, que nas contas antigas ainda é um MD5.
+   */
+  protected function senhaConfere($senha, ?string $gravada): bool
+  {
+    if (!is_string($senha)) {
+      return false;
+    }
+    if ($gravada === null) {
+      // Gasta o mesmo tempo de uma conta existente, para a demora da resposta
+      // não revelar quais usuários existem.
+      password_hash('', PASSWORD_DEFAULT);
+      return false;
+    }
+    return password_verify($senha, $gravada) || hash_equals($gravada, md5($senha));
+  }
+
+  /**
+   * Regrava a senha se ela ainda estiver em MD5 ou em um formato já superado.
+   */
+  protected function atualizaFormatoSenha($user, string $senha): void
+  {
+    if (!password_needs_rehash($user->senha, PASSWORD_DEFAULT)) {
+      return;
+    }
+    // A condição na senha antiga evita desfazer uma troca feita ao mesmo tempo.
+    DB::table('usuarios')
+      ->where(['id' => $user->id, 'senha' => $user->senha])
+      ->update(['senha' => password_hash($senha, PASSWORD_DEFAULT)]);
   }
 
   protected function generateJwt($user)
