@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\Request;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use PHPHtmlParser\Dom;
 use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
 
 class JogosService
 {
@@ -32,6 +35,10 @@ class JogosService
    */
   const PREFIXO_SLUG_BGG = 'bgg-';
   const OFFSET_ID_BGG = 10000000;
+
+  public function __construct(
+    protected ClientInterface $http = new Client()
+  ) {}
 
   /**
    * @return array
@@ -292,7 +299,7 @@ class JogosService
    *
    * @return array  Array com os slugs dos jogos
    *
-   * @throws \Exception
+   * @throws \Exception  Alguma página não pôde ser lida ou nenhum jogo foi encontrado.
    */
   public function getListaJogosLudopedia(): array
   {
@@ -311,7 +318,7 @@ class JogosService
               $url .= "&pagina=$pagina";
             }
 
-            $dom->loadFromUrl($url);
+            $this->carregaPaginaColecao($dom, $url);
             $links = $dom->find('#page-content .panel-body .media .media-heading a');
             foreach ($links as $link) {
               $urlJogo = $link->getAttribute('href');
@@ -329,6 +336,9 @@ class JogosService
           }
         }
       }
+      if (!$jogos) {
+        throw new \RuntimeException('Nenhum jogo encontrado nas coleções do grupo.');
+      }
       $jogos = array_unique($jogos);
       sort($jogos);
     }
@@ -340,7 +350,29 @@ class JogosService
   }
 
   /**
+   * Carrega uma página de coleção da Ludopedia. Resposta de erro ou página sem
+   * o conteúdo esperado não pode passar por coleção vazia.
+   *
+   * @throws \RuntimeException
+   * @throws ClientExceptionInterface
+   */
+  protected function carregaPaginaColecao(Dom $dom, string $url): void
+  {
+    $resposta = $this->http->sendRequest(new Request('GET', $url));
+    if ($resposta->getStatusCode() !== 200) {
+      throw new \RuntimeException('A Ludopedia respondeu com status ' . $resposta->getStatusCode() . '.');
+    }
+
+    $dom->loadStr((string) $resposta->getBody());
+    if (!$dom->find('#page-content', 0)) {
+      throw new \RuntimeException('A Ludopedia não devolveu a página da coleção.');
+    }
+  }
+
+  /**
    * Atualiza todos os jogos do banco com base nas informações da Ludopedia.
+   *
+   * @throws \Exception  A lista da Ludopedia não pôde ser lida; o banco não é alterado.
    */
   public function atualizaDaLudopedia()
   {
